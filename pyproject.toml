@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "csv-doctor"
+version = "0.1.0"
+description = "Find out what is wrong with a CSV file and write a clean copy"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Z00mggwp" }]
+keywords = ["csv", "excel", "data-cleaning", "encoding", "validation"]
+
+[project.urls]
+Homepage = "https://github.com/z00mggwp/csv-doctor"
+
+[project.scripts]
+csv-doctor = "csv_doctor:main"
+
+[tool.setuptools]
+py-modules = ["csv_doctor"]
+
+[tool.ruff]
+line-length = 200
+target-version = "py39"
