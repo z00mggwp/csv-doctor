@@ -38,7 +38,7 @@ A row with too many cells is repaired only when exactly one column fits. If that
 - `--dedupe`: drop exact duplicate rows
 - `-d ";"` and `-e cp1250`: say what the input is, instead of letting it guess
 
-Without `-o`, the exit code is 1 when problems are found, so you can use it in scripts. The whole file is read into memory. Python 3.9+, no dependencies.
+Without `-o`, the exit code is 1 when problems are found, so you can use it in scripts. The whole file is read into memory. Python 3.10+, no dependencies.
 
 ## License
 

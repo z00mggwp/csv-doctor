@@ -7,7 +7,7 @@ name = "csv-doctor"
 version = "0.1.0"
 description = "Find out what is wrong with a CSV file and write a clean copy"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "Z00mggwp" }]
 keywords = ["csv", "excel", "data-cleaning", "encoding", "validation"]
@@ -23,4 +23,4 @@ py-modules = ["csv_doctor"]
 
 [tool.ruff]
 line-length = 200
-target-version = "py39"
+target-version = "py310"
