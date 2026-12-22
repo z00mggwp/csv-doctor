@@ -39,6 +39,30 @@ class Examine(unittest.TestCase):
         t, p = look("id,,x\n1,2,3\n")
         self.assertEqual(t.header, ["id", "column_2", "x"])
 
+    def test_mixed_date_formats_report_original_lines(self):
+        source = 'sep=;\nwhen;note\n2024-01-31;"two\nlines"\n\n31.01.2024;ok\n31.02.2024;invalid\n'
+        table, problems = look(source)
+        problem = problems["mixed-date-formats"]
+        self.assertIn('"when"', problem.text)
+        self.assertIn("YYYY-MM-DD", problem.text)
+        self.assertIn("DD.MM.YYYY", problem.text)
+        self.assertEqual(problem.lines, [3, 6])
+        self.assertFalse(problem.fixable)
+        self.assertEqual([row[0] for row in table.rows], ["2024-01-31", "31.01.2024", "31.02.2024"])
+
+    def test_valid_date_formats_are_compared_per_column(self):
+        _, problems = look("a,b\n2024-01-31,31.01.2024\n2024-02-29,29.02.2024\n2023-02-29,29.02.2023\n")
+        self.assertNotIn("mixed-date-formats", problems)
+        _, problems = look("date,id\n2023-02-28,1\n29.02.2023,2\n,3\n")
+        self.assertNotIn("mixed-date-formats", problems)
+
+    def test_mixed_date_formats_allow_common_numeric_separators(self):
+        _, problems = look("date,id\n2024/01/31,1\n01/31/2024,2\n31/01/2024,3\n")
+        problem = problems["mixed-date-formats"]
+        self.assertIn("YYYY/MM/DD", problem.text)
+        self.assertIn("NN/NN/YYYY", problem.text)
+        self.assertEqual(problem.lines, [2, 3, 4])
+
     def test_row_problems(self):
         t, p = look("a,b,c\n1,2\n\n3,4,5,,\na,b,c\n 6 ,7,8\n6,7,8\n")
         self.assertEqual(t.rows, [["1", "2", ""], ["3", "4", "5"], ["6", "7", "8"], ["6", "7", "8"]])
@@ -67,6 +91,18 @@ class Examine(unittest.TestCase):
 
 
 class Cli(unittest.TestCase):
+    def test_mixed_date_formats_are_reported_but_not_rewritten(self):
+        with tempfile.TemporaryDirectory() as d:
+            data = b"date,id\n2024-01-31,1\n31.01.2024,2\n"
+            command = [sys.executable, cd.__file__, "-"]
+            report = subprocess.run(command, input=data, cwd=d, capture_output=True, check=False)
+            self.assertEqual(report.returncode, 1)
+            self.assertIn(b'mixes date formats', report.stdout)
+            self.assertIn(b'[lines 2, 3]', report.stdout)
+            result = subprocess.run([*command, "-o", "clean.csv"], input=data, cwd=d, capture_output=True, check=False)
+            self.assertEqual(result.returncode, 0)
+            self.assertEqual(Path(d, "clean.csv").read_bytes(), data)
+
     def test_stdin(self):
         with tempfile.TemporaryDirectory() as d:
             cmd = [sys.executable, cd.__file__, "-"]

@@ -10,6 +10,7 @@ import re
 import sys
 from collections import Counter
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 
 __version__ = "0.1.0"
@@ -74,6 +75,32 @@ def _merge(row: list[str], width: int, delimiter: str, column: int) -> list[str]
 
 
 NUMBER = re.compile(r"[+-]?(\d+|\d{1,3}([.,' ]\d{3})+)([.,]\d+)?")
+DATE = re.compile(r"([0-9]{2}|[0-9]{4})([./-])([0-9]{2})\2([0-9]{2}|[0-9]{4})")
+
+
+def _date_layout(value: str) -> str | None:
+    """Recognize common numeric date layouts without guessing the date's locale."""
+    if len(value) != 10 or (match := DATE.fullmatch(value)) is None:
+        return None
+    first, separator, middle, last = match.groups()
+    a, b, c = int(first), int(middle), int(last)
+    if len(first) == 4:
+        year, month_day = a, [(b, c)]
+        layout = f"YYYY{separator}MM{separator}DD"
+    elif separator == ".":
+        year, month_day = c, [(b, a)]
+        layout = "DD.MM.YYYY"
+    else:
+        year, month_day = c, [(a, b), (b, a)]
+        layout = f"NN{separator}NN{separator}YYYY"
+
+    for month, day in month_day:
+        try:
+            date(year, month, day)
+        except ValueError:
+            continue
+        return layout
+    return None
 
 
 def examine(data: bytes, delimiter: str | None = None, encoding: str | None = None) -> Table:
@@ -194,6 +221,10 @@ def examine(data: bytes, delimiter: str | None = None, encoding: str | None = No
             odd = [n for n, r in body if i < len(r) and r[i] and not NUMBER.fullmatch(r[i])]
             if 0 < len(odd) <= max(1, len(cells) // 20):
                 add(Problem("mixed-type", f'"{name}" is a number column with some text in it', odd, fixable=False))
+        date_cells = [(n, layout) for n, r in body if i < len(r) and (layout := _date_layout(r[i]))]
+        layouts = list(dict.fromkeys(layout for _, layout in date_cells))
+        if len(layouts) > 1:
+            add(Problem("mixed-date-formats", f'"{name}" mixes date formats ({", ".join(layouts)})', [n for n, _ in date_cells], fixable=False))
     return Table(encoding, delimiter, header, [r for _, r in body], [n for n, _ in body], problems)
 
 

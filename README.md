@@ -27,10 +27,15 @@ customers.csv: 5210 rows, 6 columns, semicolon, cp1254
 - Columns with no name, the same name, or nothing in them
 - Spaces around values, exact duplicate rows
 - Numbers that Excel shortened, and stray text in number columns
+- Mixed numeric date formats in a column, with the original line numbers
 
 ## It does not guess with your data
 
 A row with too many cells is repaired only when exactly one column fits. If that is not clear, or a quote is never closed, it shows you the line and writes no copy. Problems marked `look at` are never changed. Your file is never modified.
+
+The date check compares calendar-valid layouts such as `YYYY-MM-DD`, `YYYY/MM/DD`,
+and `DD.MM.YYYY`. A year-last slash or dash layout is shown as `NN/NN/YYYY` or
+`NN-NN-YYYY` rather than guessing which field is the day. Dates are not converted.
 
 ## Options
 
