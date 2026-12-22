@@ -1,6 +1,8 @@
 import contextlib
 import csv
 import io
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -65,6 +67,57 @@ class Examine(unittest.TestCase):
 
 
 class Cli(unittest.TestCase):
+    def test_stdin(self):
+        with tempfile.TemporaryDirectory() as d:
+            cmd = [sys.executable, cd.__file__, "-"]
+            clean = "id,name\n1,Ada\n".encode("utf-8-sig")
+            result = subprocess.run(cmd, input=clean, cwd=d, capture_output=True, check=False)
+            self.assertEqual(result.returncode, 0)
+            self.assertIn(b"comma, utf-8-sig", result.stdout)
+            self.assertIn(b"No problems found.", result.stdout)
+            self.assertFalse(Path(d, "-").exists())
+
+            data = "id;name\r\n1;Café\n".encode("cp1252")
+            result = subprocess.run(cmd, input=data, cwd=d, capture_output=True, check=False)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn(b"semicolon, cp1252", result.stdout)
+            self.assertIn(b"mixed line endings", result.stdout)
+
+            # The byte for ð would otherwise trigger the cp1254 heuristic.
+            data = "id;name\n1; Guðrún \n".encode("cp1252")
+            result = subprocess.run(
+                [*cmd, "--encoding", "cp1252", "-o", "clean.csv"], input=data, cwd=d, capture_output=True, check=False,
+            )
+            self.assertEqual(result.returncode, 0)
+            self.assertIn(b"Wrote clean.csv", result.stdout)
+            self.assertEqual(Path(d, "clean.csv").read_bytes(), "id,name\n1,Guðrún\n".encode())
+
+    def test_empty_stdin_and_literal_dash_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            cmd = [sys.executable, cd.__file__]
+            dash = Path(d, "-")
+            dash.write_bytes(b"")
+            empty = subprocess.run([*cmd, "./-"], cwd=d, capture_output=True, input=b"id\n1\n", check=False)
+            self.assertEqual(empty.returncode, 2)
+            self.assertIn(b"the file is empty", empty.stderr)
+            dash.write_bytes(b"id\n1\n")
+            result = subprocess.run([*cmd, "-", "-o", "clean.csv"], cwd=d, capture_output=True, input=b"", check=False)
+            self.assertEqual((result.returncode, result.stderr), (empty.returncode, empty.stderr))
+            self.assertFalse(Path(d, "clean.csv").exists())
+
+    def test_redirected_stdin_is_not_overwritten(self):
+        with tempfile.TemporaryDirectory() as d:
+            src = Path(d, "in.csv")
+            src.write_bytes(b"id,name\n1, Ada \n")
+            with src.open("rb") as stream:
+                result = subprocess.run(
+                    [sys.executable, cd.__file__, "-", "-o", "in.csv"],
+                    stdin=stream, cwd=d, capture_output=True, check=False,
+                )
+            self.assertEqual(result.returncode, 2)
+            self.assertIn(b"the output is the input file", result.stderr)
+            self.assertEqual(src.read_bytes(), b"id,name\n1, Ada \n")
+
     def test_repair(self):
         with tempfile.TemporaryDirectory() as d:
             src, out = Path(d, "in.csv"), Path(d, "out.csv")

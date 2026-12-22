@@ -9,6 +9,7 @@ pip install git+https://github.com/z00mggwp/csv-doctor
 
 csv-doctor customers.csv                 # what is wrong?
 csv-doctor customers.csv -o clean.csv    # repair what can be repaired safely
+cat customers.csv | csv-doctor - -o clean.csv  # read from standard input
 ```
 
 ```
@@ -33,6 +34,7 @@ A row with too many cells is repaired only when exactly one column fits. If that
 
 ## Options
 
+- `-` instead of a filename: read standard input with the same encoding detection as a file. Use `./-` for a file named `-`.
 - `--excel`: the copy opens in Excel with correct letters
 - `--to semicolon`: choose the delimiter of the copy
 - `--dedupe`: drop exact duplicate rows
