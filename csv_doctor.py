@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import csv
 import io
+import os
 import re
 import sys
 from collections import Counter
@@ -260,7 +261,7 @@ def main(argv: list[str] | None = None) -> int:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="backslashreplace")
     p = argparse.ArgumentParser(prog="csv-doctor", description="Find out what is wrong with a CSV file. Add -o to write a clean copy.")
-    p.add_argument("file", type=Path)
+    p.add_argument("file", help="CSV file to check, or - to read from standard input")
     p.add_argument("-o", "--output", type=Path, help="write a repaired copy here")
     p.add_argument("--to", choices=("comma", "semicolon", "tab", "pipe"), default="comma", help="delimiter of the copy (default comma)")
     p.add_argument("--excel", action="store_true", help="make the copy open correctly in Excel (UTF-8 with a marker)")
@@ -273,9 +274,11 @@ def main(argv: list[str] | None = None) -> int:
         args.delimiter = args.delimiter.replace("\\t", "\t")
         if len(args.delimiter) != 1:
             p.error("the delimiter must be one character")
+    source = None if args.file == "-" else Path(args.file)
     try:
-        t = examine(args.file.read_bytes(), args.delimiter, args.encoding)
-        print(f"{args.file}: {len(t.rows)} rows, {len(t.header)} columns, {DELIMITERS.get(t.delimiter, t.delimiter)}, {t.encoding}")
+        data = sys.stdin.buffer.read() if source is None else source.read_bytes()
+        t = examine(data, args.delimiter, args.encoding)
+        print(f"{source or '-'}: {len(t.rows)} rows, {len(t.header)} columns, {DELIMITERS.get(t.delimiter, t.delimiter)}, {t.encoding}")
         for x in t.problems:
             print(f"  {'fixable ' if x.fixable else 'look at '} {x.text}{_places(x.lines)}")
         if not t.problems:
@@ -284,7 +287,12 @@ def main(argv: list[str] | None = None) -> int:
         if args.output:
             if blocked:
                 raise DoctorError("no copy written: correct the open quote or long rows by hand first, so that no data ends up in the wrong column")
-            if args.output.resolve() == args.file.resolve():
+            if source is None:
+                # Standard input may be redirected from the output file itself.
+                same_file = args.output.exists() and os.path.samefile(args.output, sys.stdin.fileno())
+            else:
+                same_file = args.output.resolve() == source.resolve()
+            if same_file:
                 raise DoctorError("the output is the input file; choose another name")
             names = {v: k for k, v in DELIMITERS.items()}
             args.output.write_bytes(write(t, names[args.to], args.dedupe, args.excel))
